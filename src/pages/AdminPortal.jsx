@@ -564,10 +564,10 @@ export default function AdminPortal() {
                   <div>
                     <label className="block text-xs font-semibold mb-1">Image URL / Asset</label>
                     <input
-                      type="url"
+                      type="text"
                       value={productForm.image}
                       onChange={(e) => setProductForm({ ...productForm, image: e.target.value })}
-                      placeholder="https://example.com/product-image.jpg"
+                      placeholder="https://example.com/image.jpg or /assets/products/fixim-400.webp"
                       className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs"
                     />
                   </div>

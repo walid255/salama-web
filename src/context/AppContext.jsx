@@ -6,6 +6,11 @@ import {
   INITIAL_SITE_CONTENT,
   INITIAL_USERS
 } from '../data/initialData';
+import { fillBlankPageImages, fillBlankProductImages } from '../utils/media';
+
+// An earlier release saved blank picture fields into every visitor's browser.
+// They are refilled once; after that, a picture an admin clears stays cleared.
+const IMAGES_RESTORED_KEY = 'salama_cms_images_restored_v1';
 
 const AppContext = createContext();
 
@@ -112,7 +117,7 @@ export function AppProvider({ children }) {
       const saved = localStorage.getItem('salama_cms_content_v1');
       if (!saved) return INITIAL_SITE_CONTENT;
       const savedContent = JSON.parse(saved);
-      return {
+      const merged = {
         ...INITIAL_SITE_CONTENT,
         ...savedContent,
         hero: { ...INITIAL_SITE_CONTENT.hero, ...savedContent.hero },
@@ -124,6 +129,12 @@ export function AppProvider({ children }) {
         faqPage: { ...INITIAL_SITE_CONTENT.faqPage, ...savedContent.faqPage },
         contactInfo: { ...INITIAL_SITE_CONTENT.contactInfo, ...savedContent.contactInfo }
       };
+      if (!localStorage.getItem(IMAGES_RESTORED_KEY)) {
+        ['homePage', 'aboutPage', 'companyProfilePage'].forEach((section) => {
+          merged[section] = fillBlankPageImages(merged[section], INITIAL_SITE_CONTENT[section]);
+        });
+      }
+      return merged;
     } catch {
       return INITIAL_SITE_CONTENT;
     }
@@ -132,7 +143,11 @@ export function AppProvider({ children }) {
   const [products, setProducts] = useState(() => {
     try {
       const saved = localStorage.getItem('salama_cms_products_v1');
-      return saved ? JSON.parse(saved) : INITIAL_PRODUCTS;
+      if (!saved) return INITIAL_PRODUCTS;
+      const savedProducts = JSON.parse(saved);
+      return localStorage.getItem(IMAGES_RESTORED_KEY)
+        ? savedProducts
+        : fillBlankProductImages(savedProducts, INITIAL_PRODUCTS);
     } catch {
       return INITIAL_PRODUCTS;
     }
@@ -193,6 +208,10 @@ export function AppProvider({ children }) {
   useEffect(() => {
     localStorage.setItem('salama_cms_products_v1', JSON.stringify(products));
   }, [products]);
+
+  useEffect(() => {
+    localStorage.setItem(IMAGES_RESTORED_KEY, '1');
+  }, []);
 
   useEffect(() => {
     localStorage.setItem('salama_cms_zones_v1', JSON.stringify(zones));
