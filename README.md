@@ -49,15 +49,17 @@ Built with **React**, **Vite**, **Tailwind CSS**, and architected as an installa
 ### 2. Admin Portal & Role-Based Access Control (RBAC)
 - **Mandatory Placement**: Admin portal login is placed **strictly on the footer** (`/admin`).
 - **Password Visibility Toggle**: Eye / Eye-off icon on login inputs.
-- **Pre-configured Roles**:
-  - **Super Admin**: Full permissions, Cloudflare purge, factory reset, user management
-  - **Content Editor**: Manage catalog, hero copy, FAQs, social links
-  - **Medical Reviewer**: Review monographs, view logs
+- **Server-checked sign-in**: Passwords are checked by Cloudflare Pages Functions (`functions/api/admin/`). No accounts or passwords are in this repository. Setup steps are under *Admin setup* below.
+- **Roles**:
+  - **Super Admin**: Everything, including staff accounts, deleting entries, cache purge and factory reset
+  - **Content Editor**: Edit and publish content, but not delete entries
+  - **Medical Reviewer**: View only
 - **CMS Managed Content**:
   - Full CRUD on registered molecules and products.
   - Social network links (LinkedIn, Twitter/X, Facebook, Instagram, YouTube, WhatsApp).
   - Homepage banners and hero messaging.
-  - Cloudflare Cache Purge tool with Zone ID and API Token inputs.
+  - Edits stay in a draft until **Publish** is pressed, then every visitor sees them.
+  - Cloudflare Cache Purge tool (its token stays on the server).
   - One-click JSON backup export and restore.
 
 ### 3. Google SEO & Web Performance Checklist
@@ -87,29 +89,32 @@ Built with **React**, **Vite**, **Tailwind CSS**, and architected as an installa
 
 ---
 
-## ⚡ Cloudflare Cache Purging Integration
-The app includes the requested edge purge function in `src/context/AppContext.jsx` and the Admin Control Center:
+## 🔐 Admin setup (once)
 
-```javascript
-async function purgeCloudflareCache(urlsToPurge) {
-  const ZONE_ID = 'your_cloudflare_zone_id';
-  const API_TOKEN = 'your_cloudflare_api_token';
+The site works without these steps, but shows its built-in content and nobody can sign in.
 
-  const response = await fetch(`https://api.cloudflare.com/client/v4/zones/${ZONE_ID}/purge_cache`, {
-    method: 'POST',
-    headers: {
-      'Authorization': `Bearer ${API_TOKEN}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      files: urlsToPurge 
-    }),
-  });
+1. In the Cloudflare dashboard, open **Storage & databases > D1** and create a database, for example `salama-cms`.
+2. Open the Pages project, then **Settings > Bindings**, and add a **D1 database** binding named exactly `DB` that points to it.
+3. In **Settings > Variables and Secrets**, add a **Secret** named `ADMIN_SETUP_KEY` with a long random value (at least 20 characters).
+4. Redeploy the project, because bindings and secrets only apply to new deployments.
+5. Open `/admin`, enter the setup key and create the first Super Admin. This works only while no account exists. It also creates the database tables.
+6. Delete the `ADMIN_SETUP_KEY` secret, then add other staff under **Staff Accounts**.
 
-  const result = await response.json();
-  if (!result.success) {
-    console.error('Cloudflare purge failed:', result.errors);
-  }
-}
+Preview deployments have their own bindings. Give them a separate database so tests don't change the live site.
+
+If the only Super Admin password is lost, run `DELETE FROM admin_users;` in the D1 console and repeat steps 3 to 6. Published content is kept.
+
+### Run it locally
+
+```sh
+npm run build
+echo 'ADMIN_SETUP_KEY=local-setup-key-for-testing' > .dev.vars
+npx wrangler pages dev dist --d1 DB --compatibility-date=2026-12-01
 ```
-In the Admin Portal (`/admin`), you can enter your live Zone ID and API Token to purge specific URLs or the entire cache with one click.
+
+`npm run dev` still works for page design, but has no sign-in or published content. Run `npm test` for the backend tests.
+
+---
+
+## ⚡ Cloudflare Cache Purging
+Published edits show without a purge. To use the purge buttons in the admin portal, add two secrets to the Pages project: `CF_ZONE_ID`, and `CF_PURGE_TOKEN` (an API token with only the Cache Purge permission).
