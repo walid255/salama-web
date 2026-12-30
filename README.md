@@ -49,10 +49,10 @@ Built with **React**, **Vite**, **Tailwind CSS**, and architected as an installa
 ### 2. Admin Portal & Role-Based Access Control (RBAC)
 - **Mandatory Placement**: Admin portal login is placed **strictly on the footer** (`/admin`).
 - **Password Visibility Toggle**: Eye / Eye-off icon on login inputs.
-- **Pre-configured Roles & Accounts**:
-  - **Super Admin**: `admin@salama.co.tz` / `Salama@2026!Admin` (Full permissions, Cloudflare purge, factory reset, user management)
-  - **Content Editor**: `editor@salama.co.tz` / `Salama@Editor2026` (Manage catalog, hero copy, FAQs, social links)
-  - **Medical Reviewer**: `reviewer@salama.co.tz` / `Salama@Reviewer2026` (Review monographs, view logs)
+- **Pre-configured Roles**:
+  - **Super Admin**: Full permissions, Cloudflare purge, factory reset, user management
+  - **Content Editor**: Manage catalog, hero copy, FAQs, social links
+  - **Medical Reviewer**: Review monographs, view logs
 - **CMS Managed Content**:
   - Full CRUD on registered molecules and products.
   - Social network links (LinkedIn, Twitter/X, Facebook, Instagram, YouTube, WhatsApp).

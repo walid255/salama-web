@@ -282,18 +282,9 @@ export function AppProvider({ children }) {
   };
 
   // RBAC Login / Logout
-  const login = (email, password) => {
-    const user = users.find(
-      (u) => u.email.toLowerCase().trim() === email.toLowerCase().trim() && u.password === password
-    );
-    if (user) {
-      const sanitized = { ...user };
-      delete sanitized.password;
-      setCurrentUser(sanitized);
-      addToast(`Welcome back, ${user.name} (${user.role})!`, 'success');
-      return { success: true, user: sanitized };
-    }
-    return { success: false, error: 'Invalid email or password. Please verify credentials.' };
+  const login = () => {
+    // Sign-in must be verified on a server; accounts are never checked in the browser.
+    return { success: false, error: 'Admin sign-in is being moved to a secure server and is not available yet.' };
   };
 
   const logout = () => {

@@ -568,7 +568,6 @@ export const INITIAL_USERS = [
     id: 'usr-1',
     name: 'Dr. Amani Mwita',
     email: 'admin@salama.co.tz',
-    password: 'Salama@2026!Admin',
     role: 'Super Admin',
     department: 'Executive Board',
     permissions: ['all', 'manage_users', 'purge_cache', 'edit_content', 'delete_records']
@@ -577,7 +576,6 @@ export const INITIAL_USERS = [
     id: 'usr-2',
     name: 'Neema Kavishe, BPharm',
     email: 'editor@salama.co.tz',
-    password: 'Salama@Editor2026',
     role: 'Content Editor',
     department: 'Medical Communications',
     permissions: ['edit_content', 'manage_products', 'manage_faqs']
@@ -586,7 +584,6 @@ export const INITIAL_USERS = [
     id: 'usr-3',
     name: 'Pharm. David Mushi',
     email: 'reviewer@salama.co.tz',
-    password: 'Salama@Reviewer2026',
     role: 'Medical Reviewer',
     department: 'Regulatory Affairs & Pharmacovigilance',
     permissions: ['review_products', 'audit_logs', 'view_reports']
