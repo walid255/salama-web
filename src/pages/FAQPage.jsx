@@ -68,10 +68,6 @@ export default function FAQPage() {
       {/* Header Banner */}
       <section className="bg-salama-teal text-white py-16 relative overflow-hidden">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 text-left">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-salama-orange/20 text-salama-orange text-xs font-bold uppercase tracking-wider mb-3">
-            <HelpCircle className="w-3.5 h-3.5" />
-            <span>Clinical & Supply Help</span>
-          </div>
           {/* Strictly 1 h1 tag on the page */}
           <h1 className="text-3xl sm:text-5xl font-black tracking-tight max-w-3xl leading-tight">
             {faqPage.title || 'Frequently Asked Questions'}

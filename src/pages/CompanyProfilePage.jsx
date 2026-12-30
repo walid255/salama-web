@@ -8,7 +8,6 @@ import {
   ChevronRight,
   Maximize2,
   Minimize2,
-  FileText,
   Building2,
   Grid,
   Play,
@@ -74,10 +73,6 @@ export default function CompanyProfilePage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div>
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-orange-100 dark:bg-orange-950/60 text-salama-orange text-xs font-bold uppercase tracking-wider mb-2">
-                <FileText className="w-3.5 h-3.5" />
-                <span>Official Corporate Presentation</span>
-              </div>
               {/* Only 1 h1 tag on the page */}
               <h1 className="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight">
                 Salama Pharmaceuticals Company Profile

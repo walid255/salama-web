@@ -230,7 +230,6 @@ export default function AdminSiteManager() {
             <h3 className="font-bold text-slate-900 dark:text-white">Homepage hero and images</h3>
             <Field label="Hero headline" value={siteContent.hero?.headline} disabled={!canEdit} onChange={(value) => updateRoot('hero', 'headline', value)} />
             <TextArea label="Hero summary" value={siteContent.hero?.subheadline} disabled={!canEdit} onChange={(value) => updateRoot('hero', 'subheadline', value)} rows={3} />
-            <Field label="Hero badge" value={siteContent.hero?.badge} disabled={!canEdit} onChange={(value) => updateRoot('hero', 'badge', value)} />
             <Field label="Hero supporting heading" value={page('homePage').heroSupportHeading} disabled={!canEdit} onChange={(value) => updatePage('homePage', 'heroSupportHeading', value)} />
             <div className="grid sm:grid-cols-2 gap-4">
               <Field label="Primary button label" value={siteContent.hero?.primaryCtaText} disabled={!canEdit} onChange={(value) => updateRoot('hero', 'primaryCtaText', value)} />

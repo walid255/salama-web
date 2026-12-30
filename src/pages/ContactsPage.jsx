@@ -85,10 +85,6 @@ export default function ContactsPage() {
       {/* Header Banner */}
       <section className="bg-salama-teal text-white py-16 relative overflow-hidden">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 text-left">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-salama-orange/20 text-salama-orange text-xs font-bold uppercase tracking-wider mb-3">
-            <MapPin className="w-3.5 h-3.5" />
-            <span>5 Nationwide Hubs</span>
-          </div>
           {/* Strictly 1 h1 tag on the page */}
           <h1 className="text-3xl sm:text-5xl font-black tracking-tight max-w-3xl leading-tight">
             {contactsPage.title || 'Contacts & Zonal Distribution Network'}

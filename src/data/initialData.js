@@ -440,8 +440,7 @@ export const INITIAL_SITE_CONTENT = {
     primaryCtaText: 'Explore Product Catalog',
     primaryCtaLink: '/catalog',
     secondaryCtaText: 'Company Profile & Heritage',
-    secondaryCtaLink: '/about/profile',
-    badge: '40+ Years of Trusted Pharmaceutical Service in Tanzania'
+    secondaryCtaLink: '/about/profile'
   },
   homePage: {
     heroSupportHeading: 'With Deep Roots in Tanzania',

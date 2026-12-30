@@ -118,10 +118,6 @@ export default function CatalogPage() {
       {/* Header */}
       <section className="bg-gradient-to-b from-salama-teal-light/50 to-transparent dark:from-salama-dark py-12 border-b border-slate-200 dark:border-slate-800">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-left">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-orange-100 dark:bg-orange-950/60 text-salama-orange text-xs font-bold uppercase tracking-wider mb-3">
-            <Pill className="w-3.5 h-3.5" />
-            <span>Tanzania STG-Aligned Formulary</span>
-          </div>
           {/* Strictly 1 h1 tag on the page */}
           <h1 className="text-3xl sm:text-5xl font-black text-slate-900 dark:text-white tracking-tight">
             {catalogPage.title || 'Pharmaceutical Catalog & Molecule Directory'}

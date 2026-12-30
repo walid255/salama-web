@@ -33,10 +33,6 @@ export default function AboutPage() {
       <section className="bg-salama-teal text-white py-16 sm:py-20 relative overflow-hidden">
         <div className="absolute top-0 right-0 w-96 h-96 rounded-full bg-salama-orange/20 blur-3xl pointer-events-none"></div>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 text-left">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-salama-orange/20 text-salama-orange text-xs font-bold uppercase tracking-wider mb-4">
-            <History className="w-3.5 h-3.5" />
-            <span>Since 1984 in Tanzania</span>
-          </div>
           {/* Strictly 1 h1 tag on the page */}
           <h1 className="text-3xl sm:text-5xl font-black tracking-tight max-w-3xl leading-tight">
             {about.headline || 'With Deep Roots in Tanzania, We’re Shaping the Future of Pharma'}
