@@ -101,6 +101,12 @@ function readOldDraft() {
   return Object.keys(draft).length ? draft : null;
 }
 
+// Product slug from a /catalog/:slug path, or null for any other path
+function getProductSlug(path) {
+  const match = path.match(/^\/catalog\/([^/?#]+)/);
+  return match ? match[1] : null;
+}
+
 export function AppProvider({ children }) {
   // Navigation / Routing
   const [currentRoute, setCurrentRoute] = useState(() => {
@@ -108,7 +114,7 @@ export function AppProvider({ children }) {
   });
 
   // Active product slug for deep routing (/catalog/:slug)
-  const [activeProductSlug, setActiveProductSlug] = useState(null);
+  const [activeProductSlug, setActiveProductSlug] = useState(() => getProductSlug(window.location.pathname));
 
   // Auto-hiding dropdown menu state
   const [activeDropdown, setActiveDropdown] = useState(null);
@@ -158,12 +164,7 @@ export function AppProvider({ children }) {
     const handlePopState = () => {
       const path = window.location.pathname || '/';
       setCurrentRoute(path);
-      if (path.startsWith('/catalog/')) {
-        const slug = path.replace('/catalog/', '');
-        setActiveProductSlug(slug || null);
-      } else {
-        setActiveProductSlug(null);
-      }
+      setActiveProductSlug(getProductSlug(path));
     };
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
@@ -175,12 +176,7 @@ export function AppProvider({ children }) {
     setIsMobileMenuOpen(false);
 
     let finalPath = path;
-    if (path.startsWith('/catalog/') && path !== '/catalog') {
-      const slug = path.replace('/catalog/', '');
-      setActiveProductSlug(slug);
-    } else {
-      setActiveProductSlug(null);
-    }
+    setActiveProductSlug(getProductSlug(path));
 
     // Preserve UTMs in query string if any exist
     const utmEntries = Object.entries(utmParams);
