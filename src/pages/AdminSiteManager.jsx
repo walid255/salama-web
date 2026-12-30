@@ -198,7 +198,7 @@ export default function AdminSiteManager() {
     <section className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
       <div>
         <h2 className="text-xl font-bold text-slate-900 dark:text-white">Manage website pages</h2>
-        <p className="text-xs text-slate-500 mt-1">Changes are saved automatically in this browser.</p>
+        <p className="text-xs text-slate-500 mt-1">Edits stay in your draft until you press Publish.</p>
       </div>
 
       <div className="flex gap-2 overflow-x-auto border-b border-slate-200 dark:border-slate-800 pb-2">

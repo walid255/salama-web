@@ -1,18 +1,111 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
 import {
   INITIAL_PRODUCTS,
   INITIAL_ZONES,
   INITIAL_FAQS,
-  INITIAL_SITE_CONTENT,
-  INITIAL_USERS
+  INITIAL_SITE_CONTENT
 } from '../data/initialData';
+import { api } from '../utils/adminApi';
 import { fillBlankPageImages, fillBlankProductImages } from '../utils/media';
 
-// An earlier release saved blank picture fields into every visitor's browser.
-// They are refilled once; after that, a picture an admin clears stays cleared.
-const IMAGES_RESTORED_KEY = 'salama_cms_images_restored_v1';
-
 const AppContext = createContext();
+
+// Last published content, kept so returning visitors don't see the defaults flash first.
+const CACHE_KEY = 'salama_published_v1';
+// Before edits were published through the server, they were saved under these keys.
+const OLD_DRAFT_KEYS = {
+  siteContent: 'salama_cms_content_v1',
+  products: 'salama_cms_products_v1',
+  zones: 'salama_cms_zones_v1',
+  faqs: 'salama_cms_faqs_v1'
+};
+// Set by the release that refilled the blank picture fields an earlier one had saved.
+// With it set, a blank picture is one an admin cleared on purpose.
+const IMAGES_RESTORED_KEY = 'salama_cms_images_restored_v1';
+const DEFAULTS = {
+  siteContent: INITIAL_SITE_CONTENT,
+  products: INITIAL_PRODUCTS,
+  zones: INITIAL_ZONES,
+  faqs: INITIAL_FAQS
+};
+const CONTENT_KEYS = Object.keys(DEFAULTS);
+
+// Fills in fields that were added to the defaults after the content was saved.
+function withDefaults(key, value) {
+  if (value === null || value === undefined) return DEFAULTS[key];
+  if (key !== 'siteContent') return value;
+  const merged = { ...INITIAL_SITE_CONTENT, ...value };
+  for (const [section, defaults] of Object.entries(INITIAL_SITE_CONTENT)) {
+    if (defaults && typeof defaults === 'object' && !Array.isArray(defaults)) {
+      merged[section] = { ...defaults, ...value[section] };
+    }
+  }
+  delete merged.cloudflare;
+  return merged;
+}
+
+// Turns the server's { key: { version, value } } into { values, versions }.
+function toPublished(content) {
+  const values = {};
+  const versions = {};
+  for (const key of CONTENT_KEYS) {
+    values[key] = withDefaults(key, content?.[key]?.value);
+    versions[key] = content?.[key]?.version || 0;
+  }
+  return { values, versions };
+}
+
+function readCachedContent() {
+  try {
+    return toPublished(JSON.parse(localStorage.getItem(CACHE_KEY)));
+  } catch {
+    return toPublished(null);
+  }
+}
+
+// Adds newer fields and corrects the head office pin saved by early versions.
+function upgradeOldZone(zone) {
+  const defaults = INITIAL_ZONES.find((item) => item.id === zone.id);
+  if (!defaults) return zone;
+  const hasOldPin = zone.id === 'zone-dar' && zone.coordinates?.lat === -6.7924 && zone.coordinates?.lng === 39.2083;
+  return { ...defaults, ...zone, ...(hasOldPin && { coordinates: defaults.coordinates }) };
+}
+
+// Brings page content saved by early versions up to date: blank pictures are refilled
+// and the hero badge, which no longer exists, is dropped.
+function upgradeOldSiteContent(saved, refillImages) {
+  const upgraded = withDefaults('siteContent', saved);
+  delete upgraded.hero.badge;
+  if (refillImages) {
+    for (const section of ['homePage', 'aboutPage', 'companyProfilePage']) {
+      upgraded[section] = fillBlankPageImages(upgraded[section], INITIAL_SITE_CONTENT[section]);
+    }
+  }
+  return upgraded;
+}
+
+function readOldDraft() {
+  const draft = {};
+  const refillImages = !localStorage.getItem(IMAGES_RESTORED_KEY);
+  for (const [key, storageKey] of Object.entries(OLD_DRAFT_KEYS)) {
+    try {
+      let saved = JSON.parse(localStorage.getItem(storageKey));
+      if (key === 'siteContent' && saved) saved = upgradeOldSiteContent(saved, refillImages);
+      if (key === 'products' && saved && refillImages) saved = fillBlankProductImages(saved, INITIAL_PRODUCTS);
+      if (key === 'zones' && saved) saved = saved.map(upgradeOldZone);
+      if (saved && JSON.stringify(withDefaults(key, saved)) !== JSON.stringify(DEFAULTS[key])) draft[key] = saved;
+    } catch {
+      // unreadable: nothing to recover
+    }
+  }
+  return Object.keys(draft).length ? draft : null;
+}
+
+// Product slug from a /catalog/:slug path, or null for any other path
+function getProductSlug(path) {
+  const match = path.match(/^\/catalog\/([^/?#]+)/);
+  return match ? match[1] : null;
+}
 
 export function AppProvider({ children }) {
   // Navigation / Routing
@@ -21,7 +114,7 @@ export function AppProvider({ children }) {
   });
 
   // Active product slug for deep routing (/catalog/:slug)
-  const [activeProductSlug, setActiveProductSlug] = useState(null);
+  const [activeProductSlug, setActiveProductSlug] = useState(() => getProductSlug(window.location.pathname));
 
   // Auto-hiding dropdown menu state
   const [activeDropdown, setActiveDropdown] = useState(null);
@@ -71,12 +164,7 @@ export function AppProvider({ children }) {
     const handlePopState = () => {
       const path = window.location.pathname || '/';
       setCurrentRoute(path);
-      if (path.startsWith('/catalog/')) {
-        const slug = path.replace('/catalog/', '');
-        setActiveProductSlug(slug || null);
-      } else {
-        setActiveProductSlug(null);
-      }
+      setActiveProductSlug(getProductSlug(path));
     };
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
@@ -88,12 +176,7 @@ export function AppProvider({ children }) {
     setIsMobileMenuOpen(false);
 
     let finalPath = path;
-    if (path.startsWith('/catalog/') && path !== '/catalog') {
-      const slug = path.replace('/catalog/', '');
-      setActiveProductSlug(slug);
-    } else {
-      setActiveProductSlug(null);
-    }
+    setActiveProductSlug(getProductSlug(path));
 
     // Preserve UTMs in query string if any exist
     const utmEntries = Object.entries(utmParams);
@@ -111,127 +194,66 @@ export function AppProvider({ children }) {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  // CMS Editable State with LocalStorage persistence
-  const [siteContent, setSiteContent] = useState(() => {
-    try {
-      const saved = localStorage.getItem('salama_cms_content_v1');
-      if (!saved) return INITIAL_SITE_CONTENT;
-      const savedContent = JSON.parse(saved);
-      const merged = {
-        ...INITIAL_SITE_CONTENT,
-        ...savedContent,
-        hero: { ...INITIAL_SITE_CONTENT.hero, ...savedContent.hero },
-        homePage: { ...INITIAL_SITE_CONTENT.homePage, ...savedContent.homePage },
-        aboutPage: { ...INITIAL_SITE_CONTENT.aboutPage, ...savedContent.aboutPage },
-        companyProfilePage: { ...INITIAL_SITE_CONTENT.companyProfilePage, ...savedContent.companyProfilePage },
-        catalogPage: { ...INITIAL_SITE_CONTENT.catalogPage, ...savedContent.catalogPage },
-        contactsPage: { ...INITIAL_SITE_CONTENT.contactsPage, ...savedContent.contactsPage },
-        faqPage: { ...INITIAL_SITE_CONTENT.faqPage, ...savedContent.faqPage },
-        contactInfo: { ...INITIAL_SITE_CONTENT.contactInfo, ...savedContent.contactInfo }
-      };
-      if (!localStorage.getItem(IMAGES_RESTORED_KEY)) {
-        ['homePage', 'aboutPage', 'companyProfilePage'].forEach((section) => {
-          merged[section] = fillBlankPageImages(merged[section], INITIAL_SITE_CONTENT[section]);
-        });
-      }
-      return merged;
-    } catch {
-      return INITIAL_SITE_CONTENT;
-    }
-  });
+  // Website content. `published` is what visitors see; the four states below are the
+  // editor's draft, which only reaches visitors through publishChanges().
+  const [published, setPublished] = useState(readCachedContent);
+  const [siteContent, setSiteContent] = useState(published.values.siteContent);
+  const [products, setProducts] = useState(published.values.products);
+  const [zones, setZones] = useState(published.values.zones);
+  const [faqs, setFaqs] = useState(published.values.faqs);
+  const [contentLoaded, setContentLoaded] = useState(false);
+  const [isPublishing, setIsPublishing] = useState(false);
+  const [oldDraft, setOldDraft] = useState(readOldDraft);
 
-  const [products, setProducts] = useState(() => {
-    try {
-      const saved = localStorage.getItem('salama_cms_products_v1');
-      if (!saved) return INITIAL_PRODUCTS;
-      const savedProducts = JSON.parse(saved);
-      return localStorage.getItem(IMAGES_RESTORED_KEY)
-        ? savedProducts
-        : fillBlankProductImages(savedProducts, INITIAL_PRODUCTS);
-    } catch {
-      return INITIAL_PRODUCTS;
-    }
-  });
+  const draft = { siteContent, products, zones, faqs };
+  const unpublishedKeys = useMemo(
+    () => CONTENT_KEYS.filter((key) => JSON.stringify(draft[key]) !== JSON.stringify(published.values[key])),
+    [siteContent, products, zones, faqs, published]
+  );
 
-  const [zones, setZones] = useState(() => {
-    try {
-      const saved = localStorage.getItem('salama_cms_zones_v1');
-      if (!saved) return INITIAL_ZONES;
-      return JSON.parse(saved).map((zone) => {
-        const defaults = INITIAL_ZONES.find((initialZone) => initialZone.id === zone.id);
-        const isLegacyHeadquartersLocation = zone.id === 'zone-dar'
-          && zone.coordinates?.lat === -6.7924
-          && zone.coordinates?.lng === 39.2083;
-        const savedZone = isLegacyHeadquartersLocation
-          ? { ...zone, coordinates: defaults?.coordinates }
-          : zone;
-        return defaults ? { ...defaults, ...savedZone } : zone;
-      });
-    } catch {
-      return INITIAL_ZONES;
-    }
-  });
+  const loadDraft = (values) => {
+    if (values.siteContent) setSiteContent(withDefaults('siteContent', values.siteContent));
+    if (values.products) setProducts(values.products);
+    if (values.zones) setZones(values.zones);
+    if (values.faqs) setFaqs(values.faqs);
+  };
 
-  const [faqs, setFaqs] = useState(() => {
+  const applyContent = (content) => {
+    const next = toPublished(content);
+    setPublished(next);
+    loadDraft(next.values);
     try {
-      const saved = localStorage.getItem('salama_cms_faqs_v1');
-      return saved ? JSON.parse(saved) : INITIAL_FAQS;
+      localStorage.setItem(CACHE_KEY, JSON.stringify(content));
     } catch {
-      return INITIAL_FAQS;
+      // storage full or blocked: the site still works, it just isn't cached
     }
-  });
+  };
 
-  const [users, setUsers] = useState(() => {
-    try {
-      const saved = localStorage.getItem('salama_cms_users_v1');
-      return saved ? JSON.parse(saved) : INITIAL_USERS;
-    } catch {
-      return INITIAL_USERS;
-    }
-  });
-
-  // Current logged in user (RBAC)
-  const [currentUser, setCurrentUser] = useState(() => {
-    try {
-      const saved = localStorage.getItem('salama_cms_current_user');
-      return saved ? JSON.parse(saved) : null;
-    } catch {
-      return null;
-    }
-  });
-
-  // Save to LocalStorage on updates
-  useEffect(() => {
-    localStorage.setItem('salama_cms_content_v1', JSON.stringify(siteContent));
-  }, [siteContent]);
+  const refreshContent = async () => {
+    const { content } = await api.getContent();
+    applyContent(content);
+    setContentLoaded(true);
+  };
 
   useEffect(() => {
-    localStorage.setItem('salama_cms_products_v1', JSON.stringify(products));
-  }, [products]);
-
-  useEffect(() => {
-    localStorage.setItem(IMAGES_RESTORED_KEY, '1');
+    // Earlier versions kept staff accounts, passwords included, in the browser.
+    localStorage.removeItem('salama_cms_users_v1');
+    localStorage.removeItem('salama_cms_current_user');
+    refreshContent().catch(() => {
+      // Backend not reachable: keep showing the cached or built-in content.
+    });
   }, []);
 
-  useEffect(() => {
-    localStorage.setItem('salama_cms_zones_v1', JSON.stringify(zones));
-  }, [zones]);
+  // Signed-in staff member, confirmed by the server. undefined = not checked yet.
+  const [currentUser, setCurrentUser] = useState(undefined);
 
+  // Warn before closing the tab with unpublished edits
   useEffect(() => {
-    localStorage.setItem('salama_cms_faqs_v1', JSON.stringify(faqs));
-  }, [faqs]);
-
-  useEffect(() => {
-    localStorage.setItem('salama_cms_users_v1', JSON.stringify(users));
-  }, [users]);
-
-  useEffect(() => {
-    if (currentUser) {
-      localStorage.setItem('salama_cms_current_user', JSON.stringify(currentUser));
-    } else {
-      localStorage.removeItem('salama_cms_current_user');
-    }
-  }, [currentUser]);
+    if (!currentUser || !unpublishedKeys.length) return undefined;
+    const warn = (event) => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [currentUser, unpublishedKeys]);
 
   // Toast Notification System
   const [toasts, setToasts] = useState([]);
@@ -300,109 +322,114 @@ export function AppProvider({ children }) {
     addToast(label, 'info');
   };
 
-  // RBAC Login / Logout
-  const login = (email, password) => {
-    const user = users.find(
-      (u) => u.email.toLowerCase().trim() === email.toLowerCase().trim() && u.password === password
-    );
-    if (user) {
-      const sanitized = { ...user };
-      delete sanitized.password;
-      setCurrentUser(sanitized);
-      addToast(`Welcome back, ${user.name} (${user.role})!`, 'success');
-      return { success: true, user: sanitized };
-    }
-    return { success: false, error: 'Invalid email or password. Please verify credentials.' };
+  // Staff sign-in. The server checks the password and every later request.
+  const checkSession = async () => {
+    const session = await api.getSession();
+    setCurrentUser(session.user);
+    return session;
   };
 
-  const logout = () => {
+  const startSession = async (signIn) => {
+    try {
+      const { user } = await signIn();
+      setCurrentUser(user);
+      addToast(`Welcome, ${user.name} (${user.role})!`, 'success');
+      return { success: true, user };
+    } catch (error) {
+      return { success: false, error: error.message };
+    }
+  };
+
+  const login = (email, password) => startSession(() => api.signIn(email, password));
+  const setUpFirstAdmin = (details) => startSession(() => api.setUp(details));
+
+  const logout = async () => {
+    try {
+      await api.signOut();
+    } catch (error) {
+      addToast(`Could not sign out: ${error.message}`, 'error');
+      return;
+    }
     setCurrentUser(null);
+    loadDraft(published.values);
     addToast('Logged out of Admin Portal successfully', 'info');
     navigate('/');
   };
 
+  const handleApiError = (error) => {
+    if (error.status === 401) setCurrentUser(null);
+    addToast(error.message, 'error', 7000);
+  };
+
+  // Publishing
+  const publishChanges = async () => {
+    if (!contentLoaded) {
+      addToast('The live content has not loaded yet. Reload the page and try again.', 'error');
+      return false;
+    }
+    setIsPublishing(true);
+    try {
+      const changes = Object.fromEntries(unpublishedKeys.map((key) => [
+        key, { value: draft[key], baseVersion: published.versions[key] }
+      ]));
+      const { content } = await api.publish(changes);
+      applyContent(content);
+      addToast('Published. Visitors see your changes the next time they load a page.', 'success');
+      return true;
+    } catch (error) {
+      handleApiError(error);
+      return false;
+    } finally {
+      setIsPublishing(false);
+    }
+  };
+
+  const discardChanges = async () => {
+    try {
+      await refreshContent();
+      addToast('Draft discarded. Showing the published content.', 'info');
+    } catch (error) {
+      handleApiError(error);
+    }
+  };
+
+  const loadOldDraft = () => {
+    loadDraft(oldDraft);
+    setOldDraft(null);
+    addToast('Your earlier edits are loaded as a draft. Check them, then publish.', 'info');
+  };
+
+  const deleteOldDraft = () => {
+    Object.values(OLD_DRAFT_KEYS).forEach((key) => localStorage.removeItem(key));
+    setOldDraft(null);
+  };
+
   const hasPermission = (permission) => {
     if (!currentUser) return false;
-    if (currentUser.role === 'Super Admin') return true;
-    return currentUser.permissions && currentUser.permissions.includes(permission);
+    return currentUser.permissions.includes(permission);
   };
 
-  // Cloudflare Cache Purger
-  // Includes exact implementation requested by user
-  const purgeCloudflareCache = async (urlsToPurge = null, purgeEverything = false) => {
-    const ZONE_ID = siteContent.cloudflare?.zoneId || 'your_cloudflare_zone_id';
-    const API_TOKEN = siteContent.cloudflare?.apiToken || 'your_cloudflare_api_token';
-
-    if (!ZONE_ID || ZONE_ID === 'your_cloudflare_zone_id' || !API_TOKEN || API_TOKEN === 'your_cloudflare_api_token') {
-      // Simulate successful purge for demo and alert user to configure keys
-      setSiteContent((prev) => ({
-        ...prev,
-        cloudflare: {
-          ...prev.cloudflare,
-          lastPurgeStatus: `Simulated purge executed at ${new Date().toLocaleTimeString()} (Configure real Cloudflare Zone ID & API Token in CMS)`
-        }
-      }));
-      addToast('Cloudflare Purge simulated. Add your real Cloudflare Zone ID & API Token to invoke live API.', 'info');
-      return { success: true, simulated: true };
-    }
-
+  // Clears the Cloudflare cache. The API token stays on the server.
+  const purgeCloudflareCache = async (urls, everything = false) => {
     try {
-      const body = purgeEverything
-        ? JSON.stringify({ purge_everything: true })
-        : JSON.stringify({ files: urlsToPurge || [window.location.origin + '/*'] });
-
-      const response = await fetch(`https://api.cloudflare.com/client/v4/zones/${ZONE_ID}/purge_cache`, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${API_TOKEN}`,
-          'Content-Type': 'application/json'
-        },
-        body
-      });
-
-      const result = await response.json();
-      if (!result.success) {
-        console.error('Cloudflare purge failed:', result.errors);
-        addToast(`Cloudflare purge error: ${result.errors?.[0]?.message || 'Unknown error'}`, 'error');
-        setSiteContent((prev) => ({
-          ...prev,
-          cloudflare: {
-            ...prev.cloudflare,
-            lastPurgeStatus: `Failed at ${new Date().toLocaleTimeString()}: ${result.errors?.[0]?.message || 'Error'}`
-          }
-        }));
-        return { success: false, errors: result.errors };
-      }
-
-      addToast('Cloudflare cache purged successfully across edge locations!', 'success');
-      setSiteContent((prev) => ({
-        ...prev,
-        cloudflare: {
-          ...prev.cloudflare,
-          lastPurgeStatus: `Success at ${new Date().toLocaleTimeString()} (${purgeEverything ? 'Purged all' : `${urlsToPurge.length} URLs`})`
-        }
-      }));
-      return { success: true, result };
-    } catch (err) {
-      console.error('Cloudflare purge network error:', err);
-      addToast(`Cloudflare network error: ${err.message}`, 'error');
-      return { success: false, error: err.message };
+      await api.purgeCache({ urls, everything });
+      addToast('Cloudflare cache purged.', 'success');
+      return 'Purged';
+    } catch (error) {
+      handleApiError(error);
+      return error.message;
     }
   };
 
-  // Factory reset and backup methods
-  const resetToFactoryDefaults = () => {
-    localStorage.removeItem('salama_cms_content_v1');
-    localStorage.removeItem('salama_cms_products_v1');
-    localStorage.removeItem('salama_cms_zones_v1');
-    localStorage.removeItem('salama_cms_faqs_v1');
-    localStorage.removeItem('salama_cms_users_v1');
-    setSiteContent(INITIAL_SITE_CONTENT);
-    setProducts(INITIAL_PRODUCTS);
-    setZones(INITIAL_ZONES);
-    setFaqs(INITIAL_FAQS);
-    setUsers(INITIAL_USERS);
-    addToast('All website content restored to factory pharmaceutical defaults.', 'info');
+  // Puts the published website back to the built-in content for everyone.
+  const resetToFactoryDefaults = async () => {
+    try {
+      const { content } = await api.resetContent();
+      applyContent(content);
+      addToast('The website is back to its original content.', 'info');
+    } catch (error) {
+      handleApiError(error);
+    }
   };
 
   const exportBackup = () => {
@@ -411,7 +438,6 @@ export function AppProvider({ children }) {
       products,
       zones,
       faqs,
-      users: users.map((u) => ({ ...u, password: '***' })),
       exportedAt: new Date().toISOString()
     };
     const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(backup, null, 2));
@@ -425,11 +451,12 @@ export function AppProvider({ children }) {
   const importBackup = (jsonString) => {
     try {
       const data = JSON.parse(jsonString);
-      if (data.siteContent) setSiteContent(data.siteContent);
-      if (data.products) setProducts(data.products);
-      if (data.zones) setZones(data.zones);
-      if (data.faqs) setFaqs(data.faqs);
-      addToast('CMS Database imported and restored successfully.', 'success');
+      const lists = ['products', 'zones', 'faqs'];
+      if (!CONTENT_KEYS.some((key) => data[key]) || lists.some((key) => data[key] && !Array.isArray(data[key]))) {
+        throw new Error('Not a backup file');
+      }
+      loadDraft(data);
+      addToast('Backup loaded as a draft. Publish it to make it live.', 'success');
       return true;
     } catch (err) {
       addToast('Failed to import JSON: invalid format.', 'error');
@@ -462,10 +489,18 @@ export function AppProvider({ children }) {
         setZones,
         faqs,
         setFaqs,
-        users,
-        setUsers,
+        unpublishedKeys,
+        isPublishing,
+        publishChanges,
+        discardChanges,
+        oldDraft,
+        loadOldDraft,
+        deleteOldDraft,
         currentUser,
+        checkSession,
         login,
+        setUpFirstAdmin,
+        handleApiError,
         logout,
         hasPermission,
         toasts,

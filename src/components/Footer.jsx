@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
+import { submitForm } from '../utils/submitForm';
 import {
   Send,
   Lock,
@@ -33,10 +34,13 @@ export default function Footer() {
   // Newsletter state
   const [emailInput, setEmailInput] = useState('');
   const [agreedPrivacy, setAgreedPrivacy] = useState(false);
+  const [website, setWebsite] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
 
-  const handleNewsletterSubmit = (e) => {
+  const handleNewsletterSubmit = async (e) => {
     e.preventDefault();
+    if (isSubmitting) return;
     if (!emailInput || !emailInput.includes('@') || !emailInput.includes('.')) {
       addToast('Please enter a valid healthcare professional email address', 'error');
       return;
@@ -47,17 +51,24 @@ export default function Footer() {
     }
 
     setIsSubmitting(true);
-    setTimeout(() => {
-      setIsSubmitting(false);
+    setSubmitError('');
+    try {
+      await submitForm('/api/newsletter', { email: emailInput, consent: agreedPrivacy, website });
       setEmailInput('');
       setAgreedPrivacy(false);
       showConfirm({
-        title: 'Subscription Confirmed!',
-        message: `Thank you for subscribing with ${emailInput}.\nYou will receive our monthly clinical monograph digests, TMDA updates, and Tanzanian hospital drug availability bulletins.`,
+        title: 'Sign-up Received',
+        message: `Thank you. We have received your request to add ${emailInput} to the Clinical Bulletin mailing list.`,
         confirmText: 'Done',
         type: 'success'
       });
-    }, 500);
+    } catch (error) {
+      setSubmitError(error.message);
+      // The inline message can sit below the visible part of the page, so announce it as well.
+      addToast('Your newsletter sign-up was not confirmed.', 'error', 8000);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const social = siteContent?.socialLinks || {};
@@ -312,6 +323,25 @@ export default function Footer() {
                   I consent to receive scientific bulletins in accordance with the medical privacy policy.
                 </span>
               </label>
+              {/* Spam trap: hidden from people, checked by the server */}
+              <input
+                type="text"
+                name="website"
+                value={website}
+                onChange={(e) => setWebsite(e.target.value)}
+                className="hidden"
+                tabIndex={-1}
+                autoComplete="off"
+                aria-hidden="true"
+              />
+              {submitError && (
+                <p role="alert" className="p-3 rounded-xl bg-rose-950/60 border border-rose-800 text-xs text-rose-200">
+                  Your sign-up was not confirmed. {submitError} Please try again, or email{' '}
+                  <a className="underline font-semibold" href={`mailto:${contactInfo.centralEmail || 'info@salama.co.tz'}`}>
+                    {contactInfo.centralEmail || 'info@salama.co.tz'}
+                  </a>.
+                </p>
+              )}
             </form>
 
             <div className="pt-2 text-xs text-slate-400 space-y-1">

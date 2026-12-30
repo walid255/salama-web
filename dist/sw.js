@@ -1,5 +1,5 @@
 // Salama Pharmaceuticals PWA Service Worker
-const CACHE_NAME = 'salama-pharma-cache-v1';
+const CACHE_NAME = 'salama-pharma-cache-v3';
 const STATIC_ASSETS = [
   '/',
   '/index.html',

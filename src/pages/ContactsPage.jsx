@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import SEOHead from '../components/SEOHead';
+import { CADRES, INQUIRY_TYPES, SAFETY_INQUIRY_TYPE } from '../data/formOptions';
+import { submitForm } from '../utils/submitForm';
 import {
   MapPin,
   Phone,
@@ -22,6 +24,18 @@ const isGoogleMapsEmbed = (value) => {
   }
 };
 
+const EMPTY_FORM = {
+  name: '',
+  email: '',
+  phone: '',
+  facilityName: '',
+  cadre: CADRES[0],
+  selectedZone: 'zone-dar',
+  inquiryType: INQUIRY_TYPES[0],
+  message: '',
+  website: ''
+};
+
 export default function ContactsPage() {
   const { zones, siteContent, addToast, showConfirm } = useApp();
   const contactsPage = siteContent.contactsPage || {};
@@ -29,49 +43,52 @@ export default function ContactsPage() {
   const headquarters = zones.find((zone) => zone.isHeadquarters) || zones[0];
 
   const [activeZoneId, setActiveZoneId] = useState('zone-dar');
-  const [formData, setFormData] = useState({
-    name: '',
-    email: '',
-    phone: '',
-    facilityName: '',
-    cadre: 'Hospital Pharmacist',
-    selectedZone: 'zone-dar',
-    inquiryType: 'Institutional Supply & MSD Procurement',
-    message: ''
-  });
+  const [formData, setFormData] = useState(EMPTY_FORM);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
 
   const selectedZoneObj = zones.find((z) => z.id === activeZoneId) || zones[0];
 
-  const handleSubmit = (e) => {
+  const isSafetyReport = formData.inquiryType === SAFETY_INQUIRY_TYPE;
+  const safetyHotline = contactInfo.emergencyHotline || '+255 754 000 999';
+  const fallbackEmail = isSafetyReport
+    ? contactInfo.safetyEmail || 'safety@salama.co.tz'
+    : contactInfo.centralEmail || 'info@salama.co.tz';
+  const fallbackPhone = isSafetyReport ? safetyHotline : contactInfo.supportPhone || '+255 22 286 4500';
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isSubmitting) return;
     if (!formData.name || !formData.email || !formData.phone || !formData.message) {
       addToast('Please complete all required fields.', 'error');
       return;
     }
 
     setIsSubmitting(true);
-    setTimeout(() => {
-      setIsSubmitting(false);
-      showConfirm({
-        title: 'Inquiry Submitted Successfully!',
-        message: `Thank you, ${formData.name}.\nYour dispatch request for "${formData.facilityName || 'your facility'}" has been assigned to our ${selectedZoneObj.hqCity} Zonal Depot team.\nA representative will contact you via ${formData.phone} within 4 business hours.`,
-        confirmText: 'Done',
-        type: 'success',
-        onConfirm: () => {
-          setFormData({
-            name: '',
-            email: '',
-            phone: '',
-            facilityName: '',
-            cadre: 'Hospital Pharmacist',
-            selectedZone: 'zone-dar',
-            inquiryType: 'Institutional Supply & MSD Procurement',
-            message: ''
-          });
-        }
+    setSubmitError('');
+    try {
+      const { selectedZone, ...fields } = formData;
+      const zone = zones.find((z) => z.id === selectedZone);
+      const { reference } = await submitForm('/api/contact', {
+        ...fields,
+        zone: zone ? `${zone.hqCity} (${zone.name})` : ''
       });
-    }, 600);
+      setFormData(EMPTY_FORM);
+      showConfirm({
+        title: isSafetyReport ? 'Safety Report Sent' : 'Inquiry Sent',
+        message: `Thank you, ${formData.name}.\nYour ${isSafetyReport ? 'report' : 'message'} has been sent to our ${isSafetyReport ? 'drug safety' : 'commercial'} team. Your reference is ${reference}.\n${
+          isSafetyReport
+            ? `If this is urgent, please also call our safety hotline: ${safetyHotline}.`
+            : `We will reply to ${formData.email} or ${formData.phone}.`
+        }`,
+        confirmText: 'Done',
+        type: 'success'
+      });
+    } catch (error) {
+      setSubmitError(error.message);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -443,12 +460,7 @@ export default function ContactsPage() {
                     onChange={(e) => setFormData({ ...formData, cadre: e.target.value })}
                     className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-salama-teal"
                   >
-                    <option>Consultant Physician / Medical Doctor</option>
-                    <option>Chief Pharmacist / Pharmacist in Charge</option>
-                    <option>Hospital Procurement Officer</option>
-                    <option>MSD Zonal Coordinator</option>
-                    <option>Community Pharmacy Director</option>
-                    <option>Clinical Researcher / Other</option>
+                    {CADRES.map((cadre) => <option key={cadre}>{cadre}</option>)}
                   </select>
                 </div>
 
@@ -479,11 +491,7 @@ export default function ContactsPage() {
                   onChange={(e) => setFormData({ ...formData, inquiryType: e.target.value })}
                   className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-salama-teal"
                 >
-                  <option>Institutional Supply & MSD Procurement</option>
-                  <option>Request Product Dossier & Certificate of Analysis (CoA)</option>
-                  <option>Hospital Account Opening</option>
-                  <option>Medical Representative Visit Request</option>
-                  <option>Pharmacovigilance / Adverse Event Notice</option>
+                  {INQUIRY_TYPES.map((type) => <option key={type}>{type}</option>)}
                 </select>
               </div>
 
@@ -494,12 +502,42 @@ export default function ContactsPage() {
                 <textarea
                   required
                   rows={4}
+                  maxLength={5000}
                   value={formData.message}
                   onChange={(e) => setFormData({ ...formData, message: e.target.value })}
                   placeholder="Please specify molecules (e.g. Alcef-SB, Costan-H, Glauconil), batch quantities, and required delivery timeline..."
                   className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-salama-teal"
                 />
               </div>
+
+              {/* Spam trap: hidden from people, checked by the server */}
+              <input
+                type="text"
+                name="website"
+                value={formData.website}
+                onChange={(e) => setFormData({ ...formData, website: e.target.value })}
+                className="hidden"
+                tabIndex={-1}
+                autoComplete="off"
+                aria-hidden="true"
+              />
+
+              {submitError && (
+                <div
+                  role="alert"
+                  className="p-4 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-xs text-rose-800 dark:text-rose-200 space-y-1"
+                >
+                  <p className="font-bold">
+                    Your {isSafetyReport ? 'safety report' : 'message'} was not confirmed as sent. {submitError}
+                  </p>
+                  <p>
+                    What you typed is still here, so you can try again. You can also call{' '}
+                    <a className="underline font-semibold" href={`tel:${fallbackPhone.replace(/\s/g, '')}`}>{fallbackPhone}</a>
+                    {' '}or email{' '}
+                    <a className="underline font-semibold" href={`mailto:${fallbackEmail}`}>{fallbackEmail}</a>.
+                  </p>
+                </div>
+              )}
 
               <button
                 type="submit"

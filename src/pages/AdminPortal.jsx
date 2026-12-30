@@ -1,7 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useApp } from '../context/AppContext';
 import SEOHead from '../components/SEOHead';
 import AdminSiteManager from './AdminSiteManager';
+import AdminAccounts from './AdminAccounts';
+import AdminPublishBar from './AdminPublishBar';
+import { MIN_PASSWORD_LENGTH } from '../utils/adminApi';
 import ContentImage from '../components/ContentImage';
 import {
   Lock,
@@ -32,7 +35,9 @@ import {
 export default function AdminPortal() {
   const {
     currentUser,
+    checkSession,
     login,
+    setUpFirstAdmin,
     logout,
     hasPermission,
     siteContent,
@@ -43,8 +48,6 @@ export default function AdminPortal() {
     setZones,
     faqs,
     setFaqs,
-    users,
-    setUsers,
     purgeCloudflareCache,
     resetToFactoryDefaults,
     exportBackup,
@@ -59,6 +62,19 @@ export default function AdminPortal() {
   const [loginPassword, setLoginPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loginError, setLoginError] = useState('');
+  const [isSigningIn, setIsSigningIn] = useState(false);
+
+  // First-time setup (only while no admin account exists)
+  const [needsSetup, setNeedsSetup] = useState(false);
+  const [setupName, setSetupName] = useState('');
+  const [setupKey, setSetupKey] = useState('');
+
+  useEffect(() => {
+    if (currentUser) return;
+    checkSession()
+      .then((session) => setNeedsSetup(session.needsSetup))
+      .catch((error) => setLoginError(error.message));
+  }, []);
 
   // Active Admin Tab
   const [activeTab, setActiveTab] = useState('products'); // products, content, social, cloudflare, users, seo, backup
@@ -84,8 +100,7 @@ export default function AdminPortal() {
   });
 
   // Cloudflare Purge form
-  const [cfZoneId, setCfZoneId] = useState(siteContent.cloudflare?.zoneId || '');
-  const [cfToken, setCfToken] = useState(siteContent.cloudflare?.apiToken || '');
+  const [lastPurgeStatus, setLastPurgeStatus] = useState('');
   const [purgeUrlsText, setPurgeUrlsText] = useState('https://salamapharma.co.tz/*');
   const [isPurging, setIsPurging] = useState(false);
 
@@ -95,12 +110,28 @@ export default function AdminPortal() {
   // Google Search Console Form
   const [gscMeta, setGscMeta] = useState(siteContent.googleSearchConsole?.verificationMeta || '');
 
+  // These forms copy the content, so refresh them when published content loads.
+  useEffect(() => setSocialForm({ ...siteContent.socialLinks }), [siteContent.socialLinks]);
+  useEffect(() => setGscMeta(siteContent.googleSearchConsole?.verificationMeta || ''), [siteContent.googleSearchConsole]);
+
   // Handle Login
-  const handleLoginSubmit = (e) => {
+  const handleLoginSubmit = async (e) => {
     e.preventDefault();
     setLoginError('');
-    const res = login(loginEmail, loginPassword);
-    if (!res.success) {
+    if (needsSetup && loginPassword.length < MIN_PASSWORD_LENGTH) {
+      setLoginError(`Use a password of at least ${MIN_PASSWORD_LENGTH} characters.`);
+      return;
+    }
+    setIsSigningIn(true);
+    const res = needsSetup
+      ? await setUpFirstAdmin({ setupKey, name: setupName, email: loginEmail, password: loginPassword })
+      : await login(loginEmail, loginPassword);
+    setIsSigningIn(false);
+    if (res.success) {
+      setNeedsSetup(false);
+      setLoginPassword('');
+      setSetupKey('');
+    } else {
       setLoginError(res.error);
     }
   };
@@ -123,7 +154,7 @@ export default function AdminPortal() {
         updatedAt: new Date().toISOString().slice(0, 10)
       };
       setProducts([newProd, ...products]);
-      addToast(`Product ${newProd.name} added to catalog!`, 'success');
+      addToast(`Product ${newProd.name} saved to your draft.`, 'success');
       setIsAddingProduct(false);
     } else if (editingProduct) {
       const updated = products.map((p) =>
@@ -132,7 +163,7 @@ export default function AdminPortal() {
           : p
       );
       setProducts(updated);
-      addToast(`Product ${productForm.name} updated successfully!`, 'success');
+      addToast(`Product ${productForm.name} updated in your draft.`, 'success');
       setEditingProduct(null);
     }
   };
@@ -170,12 +201,12 @@ export default function AdminPortal() {
   const deleteProduct = (prod) => {
     showConfirm({
       title: `Delete Product: ${prod.name}?`,
-      message: `Are you sure you want to remove "${prod.name} (${prod.genericName})" from the public formulary?\nThis action cannot be undone.`,
+      message: `Are you sure you want to remove "${prod.name} (${prod.genericName})" from the public formulary?\nVisitors stop seeing it once you publish.`,
       confirmText: 'Delete Molecule',
       type: 'danger',
       onConfirm: () => {
         setProducts(products.filter((p) => p.id !== prod.id));
-        addToast(`Deleted ${prod.name} from catalog.`, 'info');
+        addToast(`Deleted ${prod.name} from your draft.`, 'info');
       }
     });
   };
@@ -187,7 +218,7 @@ export default function AdminPortal() {
       ...prev,
       socialLinks: { ...socialForm }
     }));
-    addToast('Social media links updated across website and footer!', 'success');
+    addToast('Social links saved to your draft.', 'success');
   };
 
   // Save Search Console
@@ -200,28 +231,19 @@ export default function AdminPortal() {
         verified: true
       }
     }));
-    addToast('Google Search Console verification meta tag saved!', 'success');
+    addToast('Verification tag saved to your draft.', 'success');
   };
 
   // Cloudflare Purge Trigger
   const handlePurgeCloudflare = async (purgeAll = false) => {
     setIsPurging(true);
-    // Save keys first
-    setSiteContent((prev) => ({
-      ...prev,
-      cloudflare: {
-        ...prev.cloudflare,
-        zoneId: cfZoneId,
-        apiToken: cfToken
-      }
-    }));
-
     const urls = purgeUrlsText
       .split('\n')
       .map((u) => u.trim())
       .filter(Boolean);
 
-    await purgeCloudflareCache(urls, purgeAll);
+    const status = await purgeCloudflareCache(urls, purgeAll);
+    setLastPurgeStatus(`${status} (${new Date().toLocaleTimeString()})`);
     setIsPurging(false);
   };
 
@@ -268,6 +290,22 @@ export default function AdminPortal() {
           )}
 
           <form onSubmit={handleLoginSubmit} className="space-y-4">
+            {needsSetup && (
+              <>
+                <p className="text-xs text-slate-600 dark:text-slate-300">
+                  Create the first Super Admin account. The setup key is the ADMIN_SETUP_KEY secret you set in Cloudflare.
+                </p>
+                <div>
+                  <label htmlFor="setup-key" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Setup Key</label>
+                  <input id="setup-key" type="password" required autoComplete="off" value={setupKey} onChange={(e) => setSetupKey(e.target.value)} className="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-salama-teal" />
+                </div>
+                <div>
+                  <label htmlFor="setup-name" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Your Name</label>
+                  <input id="setup-name" type="text" required maxLength={100} autoComplete="name" value={setupName} onChange={(e) => setSetupName(e.target.value)} className="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-salama-teal" />
+                </div>
+              </>
+            )}
+
             <div>
               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                 Authorized Email Address
@@ -277,9 +315,11 @@ export default function AdminPortal() {
                 <input
                   type="email"
                   required
+                  autoComplete="username"
+                  aria-label="Email address"
                   value={loginEmail}
                   onChange={(e) => setLoginEmail(e.target.value)}
-                  placeholder="admin@salama.co.tz"
+                  placeholder="you@example.com"
                   className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-salama-teal"
                 />
               </div>
@@ -294,6 +334,8 @@ export default function AdminPortal() {
                 <input
                   type={showPassword ? 'text' : 'password'}
                   required
+                  autoComplete={needsSetup ? 'new-password' : 'current-password'}
+                  aria-label="Password"
                   value={loginPassword}
                   onChange={(e) => setLoginPassword(e.target.value)}
                   placeholder="••••••••••••"
@@ -313,51 +355,12 @@ export default function AdminPortal() {
 
             <button
               type="submit"
-              className="w-full py-3 rounded-xl bg-salama-teal hover:bg-salama-teal-hover text-white text-xs font-bold uppercase tracking-wider shadow-lg hover:shadow-xl transition-all"
+              disabled={isSigningIn}
+              className="w-full py-3 rounded-xl bg-salama-teal hover:bg-salama-teal-hover text-white text-xs font-bold uppercase tracking-wider shadow-lg hover:shadow-xl transition-all disabled:opacity-60"
             >
-              Sign In to CMS
+              {isSigningIn ? 'Please wait…' : needsSetup ? 'Create Admin Account' : 'Sign In to CMS'}
             </button>
           </form>
-
-          {/* Quick Demo Pre-filled Credentials */}
-          <div className="pt-4 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-500 space-y-2">
-            <p className="font-bold text-slate-700 dark:text-slate-300">Quick Test Credentials (RBAC):</p>
-            <div className="grid grid-cols-1 gap-1.5 font-mono">
-              <button
-                type="button"
-                onClick={() => {
-                  setLoginEmail('admin@salama.co.tz');
-                  setLoginPassword('Salama@2026!Admin');
-                }}
-                className="p-2 rounded-lg bg-slate-100 dark:bg-slate-800 text-left hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors flex items-center justify-between"
-              >
-                <span><strong>Super Admin:</strong> admin@salama.co.tz</span>
-                <span className="text-[10px] text-salama-orange">Click to fill</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setLoginEmail('editor@salama.co.tz');
-                  setLoginPassword('Salama@Editor2026');
-                }}
-                className="p-2 rounded-lg bg-slate-100 dark:bg-slate-800 text-left hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors flex items-center justify-between"
-              >
-                <span><strong>Content Editor:</strong> editor@salama.co.tz</span>
-                <span className="text-[10px] text-salama-orange">Click to fill</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setLoginEmail('reviewer@salama.co.tz');
-                  setLoginPassword('Salama@Reviewer2026');
-                }}
-                className="p-2 rounded-lg bg-slate-100 dark:bg-slate-800 text-left hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors flex items-center justify-between"
-              >
-                <span><strong>Reviewer:</strong> reviewer@salama.co.tz</span>
-                <span className="text-[10px] text-salama-orange">Click to fill</span>
-              </button>
-            </div>
-          </div>
         </div>
       </div>
     );
@@ -411,6 +414,8 @@ export default function AdminPortal() {
         </div>
       </section>
 
+      <AdminPublishBar />
+
       {/* Admin Nav Tabs */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center gap-2 overflow-x-auto pb-2 border-b border-slate-200 dark:border-slate-800 text-xs font-bold">
@@ -419,7 +424,7 @@ export default function AdminPortal() {
             { id: 'content', label: 'Manage Site Pages', icon: FileText },
             { id: 'social', label: 'Social Networks & Channels', icon: Share2 },
             { id: 'cloudflare', label: 'Cloudflare Cache Purge', icon: CloudLightning },
-            { id: 'users', label: 'RBAC Access & Roles', icon: ShieldCheck },
+            { id: 'users', label: 'Staff Accounts', icon: ShieldCheck },
             { id: 'seo', label: 'SEO & Backlink Strategy', icon: Globe },
             { id: 'backup', label: 'Backup & Restore', icon: Download }
           ].map((tab) => {
@@ -726,7 +731,7 @@ export default function AdminPortal() {
                 Manage Social Network Links
               </h2>
               <p className="text-xs text-slate-500">
-                All social network links are fully editable through this CMS panel and update instantly in the website footer.
+                All social network links are fully editable through this CMS panel and appear in the website footer once published.
               </p>
             </div>
 
@@ -828,30 +833,9 @@ export default function AdminPortal() {
               </div>
             </div>
 
-            {/* Cloudflare Zone & Token Inputs */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-semibold mb-1">Cloudflare Zone ID</label>
-                <input
-                  type="text"
-                  value={cfZoneId}
-                  onChange={(e) => setCfZoneId(e.target.value)}
-                  placeholder="e.g. 023e105f4ecef8ad9ca31a8372d0c353"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-mono"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold mb-1">Cloudflare API Token</label>
-                <input
-                  type="password"
-                  value={cfToken}
-                  onChange={(e) => setCfToken(e.target.value)}
-                  placeholder="Bearer token with Cache Purge permission"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-mono"
-                />
-              </div>
-            </div>
+            <p className="text-xs text-slate-500">
+              Published edits show without a purge. This needs the CF_ZONE_ID and CF_PURGE_TOKEN secrets in Cloudflare.
+            </p>
 
             <div>
               <label className="block text-xs font-semibold mb-1">Specific URLs to Purge (One per line)</label>
@@ -867,7 +851,7 @@ export default function AdminPortal() {
             <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800 text-xs space-y-1">
               <p className="font-bold text-slate-700 dark:text-slate-300">Last Purge Status:</p>
               <p className="text-slate-500 dark:text-slate-400 font-mono">
-                {siteContent.cloudflare?.lastPurgeStatus || 'Ready'}
+                {lastPurgeStatus || 'Ready'}
               </p>
             </div>
 
@@ -902,55 +886,8 @@ export default function AdminPortal() {
         </section>
       )}
 
-      {/* Tab 5: RBAC Access & Roles */}
-      {activeTab === 'users' && (
-        <section className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
-          <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-8 shadow-sm space-y-6">
-            <div>
-              <h2 className="text-xl font-bold text-slate-900 dark:text-white">
-                Role-Based Access Control (RBAC)
-              </h2>
-              <p className="text-xs text-slate-500">
-                Manage user permissions across Executive, Clinical Content, and Regulatory Review roles.
-              </p>
-            </div>
-
-            <div className="space-y-4">
-              {users.map((u) => (
-                <div
-                  key={u.id}
-                  className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
-                >
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <p className="font-bold text-sm text-slate-900 dark:text-white">{u.name}</p>
-                      <span className="px-2 py-0.5 rounded-md bg-salama-teal text-white text-[10px] font-bold">
-                        {u.role}
-                      </span>
-                    </div>
-                    <p className="text-xs text-slate-500 mt-0.5">{u.email} • {u.department}</p>
-                    <div className="flex flex-wrap gap-1 mt-2">
-                      {u.permissions?.map((perm, pi) => (
-                        <span key={pi} className="px-2 py-0.5 rounded bg-white dark:bg-slate-900 text-[10px] text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700">
-                          {perm}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="text-xs text-slate-400">
-                    {u.id === currentUser.id ? (
-                      <span className="text-emerald-500 font-bold">Current Session</span>
-                    ) : (
-                      <span>Active Staff Account</span>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-      )}
+      {/* Tab 5: Staff accounts */}
+      {activeTab === 'users' && <AdminAccounts />}
 
       {/* Tab 6: SEO & Backlink Strategy */}
       {activeTab === 'seo' && (
@@ -1066,7 +1003,7 @@ export default function AdminPortal() {
                 <Upload className="w-6 h-6 text-salama-orange" />
                 <h3 className="font-bold text-sm text-slate-900 dark:text-white">Restore from Backup</h3>
                 <p className="text-xs text-slate-500">
-                  Upload a previously saved JSON backup to replace the current CMS database.
+                  Upload a previously saved JSON backup as a draft, then publish it.
                 </p>
                 <input
                   type="file"
@@ -1088,7 +1025,7 @@ export default function AdminPortal() {
                   onClick={() => {
                     showConfirm({
                       title: 'Reset CMS to Factory Defaults?',
-                      message: 'This will reset all products, content, and FAQs to factory pharmaceutical seed data.\nAny unsaved changes will be lost.',
+                      message: 'This immediately resets all products, content and FAQs for every visitor.\nUnpublished changes will be lost.',
                       confirmText: 'Reset Everything',
                       type: 'danger',
                       onConfirm: resetToFactoryDefaults
