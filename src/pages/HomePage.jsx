@@ -4,9 +4,7 @@ import SEOHead from '../components/SEOHead';
 import ContentImage from '../components/ContentImage';
 import {
   ShieldCheck,
-  Stethoscope,
   Pill,
-  Truck,
   Building2,
   Users,
   BookOpen,
@@ -49,12 +47,6 @@ export default function HomePage() {
             {/* Left Content Column */}
             <div className="lg:col-span-7 space-y-6 text-left">
               
-              {/* Trust Badge */}
-              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-salama-teal/10 dark:bg-salama-orange/15 border border-salama-teal/20 dark:border-salama-orange/30 text-salama-teal dark:text-salama-orange text-xs font-bold tracking-wide animate-in fade-in slide-in-from-top-2">
-                <span className="w-2 h-2 rounded-full bg-salama-orange"></span>
-                <span>{hero.badge || '40+ Years of Trusted Pharmaceutical Service in Tanzania'}</span>
-              </div>
-
               {/* STRICT REQUIREMENT: Only 1 H1 Tag per page! */}
               <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black text-slate-900 dark:text-white tracking-tight leading-[1.15]">
                 {hero.headline}
@@ -190,11 +182,6 @@ export default function HomePage() {
             </div>
 
             <div className="lg:col-span-6 p-8 sm:p-12 lg:p-16 space-y-6">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-orange-100 dark:bg-orange-950/60 text-salama-orange text-xs font-bold">
-                <Stethoscope className="w-3.5 h-3.5" />
-                <span>Restoring Clinical Freedom</span>
-              </div>
-
               <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white leading-tight">
                 {doctorMission.title || 'The era of Market-Controlled prescribing is over'}
               </h2>
@@ -443,11 +430,6 @@ export default function HomePage() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
             
             <div className="lg:col-span-7 space-y-6">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-salama-orange/20 text-salama-orange text-xs font-bold">
-                <Truck className="w-3.5 h-3.5" />
-                <span>Wherever Care is Needed</span>
-              </div>
-
               <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight">
                 Shaping Access, Reach & Care Through 5 Strategic Zonal Depots
               </h2>
