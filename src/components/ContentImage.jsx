@@ -1,9 +1,9 @@
 import React from 'react';
 import { Image } from 'lucide-react';
-import { isExternalImageUrl } from '../utils/media';
+import { isDisplayableImageUrl } from '../utils/media';
 
 export default function ContentImage({ src, alt, className = '', placeholderClass = 'aspect-video', compact = false }) {
-  if (isExternalImageUrl(src)) {
+  if (isDisplayableImageUrl(src)) {
     return <img src={src} alt={alt} loading="lazy" className={className} />;
   }
 

@@ -230,7 +230,6 @@ export default function AdminSiteManager() {
             <h3 className="font-bold text-slate-900 dark:text-white">Homepage hero and images</h3>
             <Field label="Hero headline" value={siteContent.hero?.headline} disabled={!canEdit} onChange={(value) => updateRoot('hero', 'headline', value)} />
             <TextArea label="Hero summary" value={siteContent.hero?.subheadline} disabled={!canEdit} onChange={(value) => updateRoot('hero', 'subheadline', value)} rows={3} />
-            <Field label="Hero badge" value={siteContent.hero?.badge} disabled={!canEdit} onChange={(value) => updateRoot('hero', 'badge', value)} />
             <Field label="Hero supporting heading" value={page('homePage').heroSupportHeading} disabled={!canEdit} onChange={(value) => updatePage('homePage', 'heroSupportHeading', value)} />
             <div className="grid sm:grid-cols-2 gap-4">
               <Field label="Primary button label" value={siteContent.hero?.primaryCtaText} disabled={!canEdit} onChange={(value) => updateRoot('hero', 'primaryCtaText', value)} />
@@ -240,11 +239,11 @@ export default function AdminSiteManager() {
                 <Field label="Secondary button destination" value={siteContent.hero?.secondaryCtaLink} disabled={!canEdit} onChange={(value) => updateRoot('hero', 'secondaryCtaLink', value)} />
               </div>
             </div>
-            <Field label="Hero image URL" type="url" value={page('homePage').heroImageUrl} disabled={!canEdit} onChange={(value) => updatePage('homePage', 'heroImageUrl', value)} placeholder="https://example.com/image.jpg" />
+            <Field label="Hero image URL" value={page('homePage').heroImageUrl} disabled={!canEdit} onChange={(value) => updatePage('homePage', 'heroImageUrl', value)} placeholder="https://example.com/image.jpg or /assets/slides/slide-02.webp" />
             <Field label="Hero image alt text" value={page('homePage').heroImageAlt} disabled={!canEdit} onChange={(value) => updatePage('homePage', 'heroImageAlt', value)} />
-            <Field label="Clinical freedom image URL" type="url" value={page('homePage').manifestoImageUrl} disabled={!canEdit} onChange={(value) => updatePage('homePage', 'manifestoImageUrl', value)} placeholder="https://example.com/image.jpg" />
-            <Field label="Healthcare partners image URL" type="url" value={page('homePage').partnersImageUrl} disabled={!canEdit} onChange={(value) => updatePage('homePage', 'partnersImageUrl', value)} placeholder="https://example.com/image.jpg" />
-            <Field label="Distribution image URL" type="url" value={page('homePage').distributionImageUrl} disabled={!canEdit} onChange={(value) => updatePage('homePage', 'distributionImageUrl', value)} placeholder="https://example.com/image.jpg" />
+            <Field label="Clinical freedom image URL" value={page('homePage').manifestoImageUrl} disabled={!canEdit} onChange={(value) => updatePage('homePage', 'manifestoImageUrl', value)} placeholder="https://example.com/image.jpg or /assets/slides/slide-02.webp" />
+            <Field label="Healthcare partners image URL" value={page('homePage').partnersImageUrl} disabled={!canEdit} onChange={(value) => updatePage('homePage', 'partnersImageUrl', value)} placeholder="https://example.com/image.jpg or /assets/slides/slide-02.webp" />
+            <Field label="Distribution image URL" value={page('homePage').distributionImageUrl} disabled={!canEdit} onChange={(value) => updatePage('homePage', 'distributionImageUrl', value)} placeholder="https://example.com/image.jpg or /assets/slides/slide-02.webp" />
           </div>
 
           <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 sm:p-8 space-y-4">
@@ -310,13 +309,13 @@ export default function AdminSiteManager() {
           <TextArea label="Introduction" value={page('aboutPage').intro} disabled={!canEdit} onChange={(value) => updatePage('aboutPage', 'intro', value)} rows={3} />
           <Field label="Company story heading" value={page('aboutPage').storyHeading} disabled={!canEdit} onChange={(value) => updatePage('aboutPage', 'storyHeading', value)} />
           <TextArea label="Company story paragraphs (one paragraph per line)" value={(page('aboutPage').storyParagraphs || []).join('\n')} disabled={!canEdit} onChange={(value) => updateLineArray('aboutPage', 'storyParagraphs', value)} rows={7} />
-          <Field label="Company story image URL" type="url" value={page('aboutPage').storyImageUrl} disabled={!canEdit} onChange={(value) => updatePage('aboutPage', 'storyImageUrl', value)} placeholder="https://example.com/image.jpg" />
+          <Field label="Company story image URL" value={page('aboutPage').storyImageUrl} disabled={!canEdit} onChange={(value) => updatePage('aboutPage', 'storyImageUrl', value)} placeholder="https://example.com/image.jpg or /assets/slides/slide-02.webp" />
           <Field label="Company story image alt text" value={page('aboutPage').storyImageAlt} disabled={!canEdit} onChange={(value) => updatePage('aboutPage', 'storyImageAlt', value)} />
-          <Field label="Clinical freedom image URL" type="url" value={page('aboutPage').clinicalFreedomImageUrl} disabled={!canEdit} onChange={(value) => updatePage('aboutPage', 'clinicalFreedomImageUrl', value)} placeholder="https://example.com/image.jpg" />
-          <Field label="Clinical education image URL" type="url" value={page('aboutPage').clinicalEducationImageUrl} disabled={!canEdit} onChange={(value) => updatePage('aboutPage', 'clinicalEducationImageUrl', value)} placeholder="https://example.com/image.jpg" />
+          <Field label="Clinical freedom image URL" value={page('aboutPage').clinicalFreedomImageUrl} disabled={!canEdit} onChange={(value) => updatePage('aboutPage', 'clinicalFreedomImageUrl', value)} placeholder="https://example.com/image.jpg or /assets/slides/slide-02.webp" />
+          <Field label="Clinical education image URL" value={page('aboutPage').clinicalEducationImageUrl} disabled={!canEdit} onChange={(value) => updatePage('aboutPage', 'clinicalEducationImageUrl', value)} placeholder="https://example.com/image.jpg or /assets/slides/slide-02.webp" />
           <TextArea label="Future vision heading" value={page('aboutPage').visionHeading} disabled={!canEdit} onChange={(value) => updatePage('aboutPage', 'visionHeading', value)} rows={2} />
           <TextArea label="Future vision points (one per line)" value={(page('aboutPage').visionPoints || []).join('\n')} disabled={!canEdit} onChange={(value) => updateLineArray('aboutPage', 'visionPoints', value)} rows={5} />
-          <Field label="Future vision image URL" type="url" value={page('aboutPage').visionImageUrl} disabled={!canEdit} onChange={(value) => updatePage('aboutPage', 'visionImageUrl', value)} placeholder="https://example.com/image.jpg" />
+          <Field label="Future vision image URL" value={page('aboutPage').visionImageUrl} disabled={!canEdit} onChange={(value) => updatePage('aboutPage', 'visionImageUrl', value)} placeholder="https://example.com/image.jpg or /assets/slides/slide-02.webp" />
           <TextArea
             label="Company profile slide image URLs (24 lines, one image URL per slide)"
             value={(page('companyProfilePage').slideImageUrls || []).join('\n')}

@@ -6,6 +6,7 @@ import {
   INITIAL_SITE_CONTENT
 } from '../data/initialData';
 import { api } from '../utils/adminApi';
+import { fillBlankPageImages, fillBlankProductImages } from '../utils/media';
 
 const AppContext = createContext();
 
@@ -18,6 +19,9 @@ const OLD_DRAFT_KEYS = {
   zones: 'salama_cms_zones_v1',
   faqs: 'salama_cms_faqs_v1'
 };
+// Set by the release that refilled the blank picture fields an earlier one had saved.
+// With it set, a blank picture is one an admin cleared on purpose.
+const IMAGES_RESTORED_KEY = 'salama_cms_images_restored_v1';
 const DEFAULTS = {
   siteContent: INITIAL_SITE_CONTENT,
   products: INITIAL_PRODUCTS,
@@ -67,11 +71,27 @@ function upgradeOldZone(zone) {
   return { ...defaults, ...zone, ...(hasOldPin && { coordinates: defaults.coordinates }) };
 }
 
+// Brings page content saved by early versions up to date: blank pictures are refilled
+// and the hero badge, which no longer exists, is dropped.
+function upgradeOldSiteContent(saved, refillImages) {
+  const upgraded = withDefaults('siteContent', saved);
+  delete upgraded.hero.badge;
+  if (refillImages) {
+    for (const section of ['homePage', 'aboutPage', 'companyProfilePage']) {
+      upgraded[section] = fillBlankPageImages(upgraded[section], INITIAL_SITE_CONTENT[section]);
+    }
+  }
+  return upgraded;
+}
+
 function readOldDraft() {
   const draft = {};
+  const refillImages = !localStorage.getItem(IMAGES_RESTORED_KEY);
   for (const [key, storageKey] of Object.entries(OLD_DRAFT_KEYS)) {
     try {
       let saved = JSON.parse(localStorage.getItem(storageKey));
+      if (key === 'siteContent' && saved) saved = upgradeOldSiteContent(saved, refillImages);
+      if (key === 'products' && saved && refillImages) saved = fillBlankProductImages(saved, INITIAL_PRODUCTS);
       if (key === 'zones' && saved) saved = saved.map(upgradeOldZone);
       if (saved && JSON.stringify(withDefaults(key, saved)) !== JSON.stringify(DEFAULTS[key])) draft[key] = saved;
     } catch {
