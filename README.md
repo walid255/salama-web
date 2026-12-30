@@ -89,6 +89,29 @@ Built with **React**, **Vite**, **Tailwind CSS**, and architected as an installa
 
 ---
 
+## ✉️ Contact & Newsletter Form Delivery
+
+The forms post to Cloudflare Pages Functions (`functions/api/contact.js` and `functions/api/newsletter.js`), which email the entry through [Cloudflare Email Sending](https://developers.cloudflare.com/email-service/). Visitors see a success message only once Cloudflare accepts the email. Until the setup below is done, the forms show an error with the phone number and email address to use instead.
+
+**One-time setup in the Cloudflare dashboard**
+1. **Compute > Email Service > Email Sending > Onboard Domain**: add the site's domain. It must use Cloudflare DNS.
+2. **Compute > Email Service > Email Routing > Destination Addresses**: add each inbox below and click the link in the verification email. Sending to verified addresses is free on every plan.
+3. Create an API token with only the **Email Sending: Edit** permission.
+4. In the Pages project, under **Settings > Variables and Secrets**, add every value below with type **Secret**, then redeploy. (If the project has a `wrangler.toml`, plain variables are read from that file instead of the dashboard; secrets are not affected.)
+
+| Name | Value |
+| --- | --- |
+| `CLOUDFLARE_ACCOUNT_ID` | Your Cloudflare account ID |
+| `EMAIL_API_TOKEN` | The API token from step 3 |
+| `MAIL_FROM` | Sender on the onboarded domain, e.g. `website@salama.co.tz` |
+| `CONTACT_INBOX` | Inbox for general messages and newsletter sign-ups |
+| `SAFETY_INBOX` | Inbox for side-effect (adverse event) reports |
+| `NEWSLETTER_INBOX` | Optional separate inbox for newsletter sign-ups |
+
+**Local testing**: `npm run dev` does not run the functions. Put the variables in a `.dev.vars` file (git-ignored), then run `npm run build && npx wrangler pages dev dist`. `npm test` checks the endpoints without sending email.
+
+---
+
 ## 🔐 Admin setup (once)
 
 The site works without these steps, but shows its built-in content and nobody can sign in.
